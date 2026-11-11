@@ -24,7 +24,7 @@ Productionize the MVP: timeouts, retries on stale Cursor sessions, bridge crash 
 3. **Bridge crash recovery** — Detect dead bridge (failed health); restart once per request budget; surface if restart fails.
 4. **Mocked integration tests** — Fake OpenAI bridge responses for completion, stream, and tool round-trip.
 5. **Live test gate** — Skip cleanly without credentials/env; document how to run locally.
-6. **README** — ToS / unofficial warning; install; login (PKCE + API key); `serve`; SDK usage; proxy usage; distinction from LiteLLM Cursor Integration; known gaps vs OpenCode; troubleshooting.
+6. **README** — ToS / unofficial warning; install; login (CLI PKCE, library/in-app PKCE, API key); `cursor/auto`; `serve`; SDK usage; proxy usage; distinction from LiteLLM Cursor Integration; known gaps vs OpenCode; troubleshooting.
 7. **Pin & changelog** — Record bridge runtime version and Cursor endpoint assumptions; brief CHANGELOG for the MVP.
 
 ## Acceptance criteria

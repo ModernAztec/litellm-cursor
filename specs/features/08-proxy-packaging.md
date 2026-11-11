@@ -13,7 +13,7 @@ Make `pip install litellm-cursor` enable `cursor/…` for both SDK and LiteLLM p
 ## Architecture
 
 - Prefer LiteLLM entry points / `register()` so SDK and proxy both work (exact mechanism depends on LiteLLM version — support both).
-- Example `examples/litellm_proxy_config.yaml` with `custom_provider_map` (or current LiteLLM equivalent) pointing at the CustomLLM class.
+- Example `examples/litellm_proxy_config.yaml` with `custom_provider_map` (or current LiteLLM equivalent) pointing at the CustomLLM class; example model list includes `cursor/auto`.
 - Bridge must run on the **same host** as the proxy (sidecar / `litellm-cursor serve`); document that the proxy does not replace the local bridge.
 - Logging: cost `$0` / subscription note (same idea as other seat-based providers).
 

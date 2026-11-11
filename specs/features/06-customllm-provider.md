@@ -29,7 +29,7 @@ Implement `litellm.llms.custom_llm.CustomLLM` so `litellm.completion` / `acomple
 
 ## Acceptance criteria
 
-1. After login + bridge up: `litellm.completion(model="cursor/<id>", messages=[...])` returns text.
+1. After login + bridge up: `litellm.completion(model="cursor/<id>", messages=[...])` returns text; smoke includes `cursor/auto`.
 2. `stream=True` prints incremental text.
 3. Async variants work for the same smoke prompt.
 4. Bridge-down case fails with actionable message (or auto-starts successfully).

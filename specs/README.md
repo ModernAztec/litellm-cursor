@@ -19,8 +19,8 @@ Each feature spec is one **completable chunk**: purpose, architecture delta, wor
 | --- | --- |
 | Python surface | LiteLLM `CustomLLM` (`completion` / `acompletion` / stream) |
 | Protocol chassis | Local Node/Bun bridge (Connect-RPC + protobuf), not pure-Python MVP |
-| Auth | PKCE browser OAuth **and** Cursor API key (`crsr_…`) |
-| Provider id | `cursor` → models `cursor/<model-id>` |
+| Auth | API key (`crsr_…`) **and** PKCE via **CLI** and **library API** (in-app login; app owns UI) |
+| Provider id | `cursor` → models `cursor/<model-id>`; **Auto** = `cursor/auto` (alias `cursor/default` if needed) |
 | Distribution | Installable package + `register()` / entry points; proxy example config |
 
 ## Features
@@ -29,8 +29,8 @@ Each feature spec is one **completable chunk**: purpose, architecture delta, wor
 | --- | --- | --- | --- |
 | [F-01 Package foundation](features/01-package-foundation.md) | Repo layout, pyproject, CLI stub, test harness | — | All |
 | [F-02 Wire-path spike](features/02-wire-path-spike.md) | Study OpenCode path; prove non-stream / stream / tool Run | F-01 | F-03–F-05 |
-| [F-03 Auth & credentials](features/03-auth-and-credentials.md) | PKCE + API-key login, store, refresh, logout | F-01, F-02 | F-04–F-06 |
-| [F-04 Model catalog](features/04-model-catalog.md) | AvailableModels → cache; CLI `models` | F-03 | F-06, F-08 |
+| [F-03 Auth & credentials](features/03-auth-and-credentials.md) | API key; CLI PKCE; library PKCE for in-app; store/refresh/logout | F-01, F-02 | F-04–F-06 |
+| [F-04 Model catalog](features/04-model-catalog.md) | AvailableModels → cache; always include `cursor/auto` | F-03 | F-06, F-08 |
 | [F-05 Bridge chat completions](features/05-bridge-chat-completions.md) | Bridge `POST /v1/chat/completions` sync + SSE | F-02, F-03 | F-06, F-07 |
 | [F-06 CustomLLM provider](features/06-customllm-provider.md) | Python CustomLLM + bridge client; text smoke | F-04, F-05 | F-07, F-08 |
 | [F-07 Agent-grade tools](features/07-agent-tools.md) | tools / tool_calls / tool results through LiteLLM shape | F-06 | F-09 |
@@ -67,7 +67,7 @@ flowchart TD
 
 ## Success criteria (product)
 
-- After `litellm-cursor login` (or API key), `litellm.completion(model="cursor/<model>", …)` returns text from the Cursor seat.
+- After CLI login, library PKCE, or API key, `litellm.completion(model="cursor/<model>", …)` returns text from the Cursor seat; `cursor/auto` is supported.
 - Streaming works for text deltas.
 - At least one tool-call ↔ tool-result round-trip works through LiteLLM’s normal messages/tools shape.
 - LiteLLM proxy can expose a public model name that routes to `cursor/…` with the bridge on the same host.

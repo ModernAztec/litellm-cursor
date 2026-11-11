@@ -32,7 +32,8 @@ Package import / model prefix: `cursor` → `cursor/composer-2`, `cursor/claude-
 | **Architecture** | **A — Python `CustomLLM` + thin bridge** | Reuse the known OpenCode path (OAuth/API key → Connect-RPC `AgentService/Run` → OpenAI-shaped local surface) instead of reimplementing protobuf/HTTP2 from scratch in Python |
 | **Scope** | **B — Agent-grade** | Not chat-text-only: auth, model discovery, streaming, and tool-call round-trips so coding agents can use `cursor/…` like a real provider |
 | **Direction of traffic** | App / LiteLLM → Cursor backend | Opposite of LiteLLM’s built-in [Cursor Integration](https://docs.litellm.ai/docs/tutorials/cursor_integration) (Cursor IDE → your keys) |
-| **Auth** | PKCE browser OAuth **and** Cursor API key (`crsr_…` from cursor.com/settings) | Same two paths OpenCode Cursor plugins support |
+| **Auth** | Cursor API key (`crsr_…`) **and** PKCE via **CLI** + **library API** (app implements in-app UI) | Same credential kinds as OpenCode plugins; library exposes start/poll/store so products are not CLI-only |
+| **Auto model** | `cursor/auto` (optional alias `cursor/default`) | Parity with open-cursor `cursor-acp/auto`; Cursor picks the model |
 | **Distribution** | Installable Python package registering a LiteLLM custom provider | Prefer `litellm` entry points / `register()` so SDK and proxy both work |
 | **Local infra** | Process-local bridge only — no OpenRouter / hosted middleman you operate | Cursor’s own servers still serve the model; you do not host inference |
 
@@ -84,7 +85,8 @@ flowchart LR
    - Implements `completion`, `acompletion`, `streaming`, `astreaming`
    - Maps LiteLLM tool schemas ↔ bridge tool-call / tool-result messages (agent-grade)
    - Registers as provider name `cursor` (models: `cursor/<model-id>`)
-   - CLI: `litellm-cursor login` (PKCE), `litellm-cursor models`, optional `litellm-cursor serve` for the bridge
+   - Auth library: PKCE start/poll/store + API key helpers for in-app login; CLI wraps the same module
+   - CLI: `litellm-cursor login` (PKCE or API key), `litellm-cursor models`, optional `litellm-cursor serve` for the bridge
 
 2. **Local bridge (vendored / spawned)**
    - Inspired by OpenCode’s proxy + `h2-bridge` pattern
@@ -108,9 +110,9 @@ flowchart LR
 
 ### Phase 1 — Auth + model catalog
 
-- PKCE login CLI + API-key login.
+- API-key login; PKCE via CLI **and** importable library (app supplies UI / open-URL).
 - Token refresh and clear error on expired / revoked auth.
-- `AvailableModels` → cached JSON; expose list for docs / proxy `model_list` helpers.
+- `AvailableModels` → cached JSON; always include Auto as `cursor/auto`; expose list for docs / proxy `model_list` helpers.
 
 ### Phase 2 — Chat Completions surface
 
@@ -148,9 +150,10 @@ litellm-cursor/
     __init__.py
     provider.py           # CustomLLM
     register.py           # register() / entry point helper
-    auth_cli.py           # login / logout
+    auth.py               # PKCE + API key library API
+    auth_cli.py           # login / logout CLI
     bridge_client.py      # HTTP client to local bridge
-    models.py             # catalog cache helpers
+    models.py             # catalog cache helpers (incl. auto)
   bridge/                 # Node/Bun OpenAI↔Cursor translator (vendored OpenCode-inspired)
   examples/
     sdk_completion.py
@@ -162,7 +165,7 @@ litellm-cursor/
 
 ## Success criteria
 
-- After `litellm-cursor login` (or API key), `litellm.completion(model="cursor/<model>", …)` returns text from the Cursor seat.
+- After CLI login, library PKCE, or API key, `litellm.completion(model="cursor/<model>", …)` returns text from the Cursor seat; `cursor/auto` works.
 - Streaming works for text deltas.
 - At least one tool-call ↔ tool-result round-trip works through LiteLLM’s normal messages/tools shape.
 - LiteLLM proxy can expose a public model name that routes to `cursor/…` with the bridge running locally (or as a sidecar on the same host).
@@ -178,7 +181,7 @@ litellm-cursor/
 | HTTP/2 fragility in Python | Keep Connect/protobuf in Node/Bun bridge (Architecture A) |
 | Tool semantics differ from OpenAI | Start with a documented subset; expand toward OpenCode’s mapping |
 | Confusion with LiteLLM “Cursor Integration” | Naming + README callout: this package is **subscription upstream**, not IDE downstream |
-| Auth only works interactively | CLI login before proxy start (same constraint as LiteLLM ChatGPT device flow) |
+| Auth only works interactively | Complete CLI or in-app PKCE (or set API key) before headless proxy workers start; library does not remove that ordering |
 
 ---
 

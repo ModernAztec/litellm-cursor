@@ -21,11 +21,11 @@ Creates the layout in [System architecture](../architecture/system.md). No Curso
 ## Work blocks
 
 1. **Scaffold repo** — `pyproject.toml`, `src/litellm_cursor/__init__.py`, `README.md` placeholder (name + one-line “subscription upstream, not IDE downstream”), `LICENSE` if desired.
-2. **Module stubs** — empty or docstring-only `provider.py`, `register.py`, `auth_cli.py`, `bridge_client.py`, `models.py`.
+2. **Module stubs** — empty or docstring-only `provider.py`, `register.py`, `auth.py`, `auth_cli.py`, `bridge_client.py`, `models.py`.
 3. **CLI stub** — `litellm-cursor --help` lists planned subcommands; unimplemented ones exit nonzero with a clear message.
 4. **Bridge placeholder** — `bridge/README.md` stating Node/Bun chassis and that F-02 decides vendor vs rewrite.
 5. **Test harness** — `pytest` wired; one smoke test that imports `litellm_cursor` and asserts package version/metadata.
-6. **Examples dir** — placeholders `examples/sdk_completion.py`, `examples/litellm_proxy_config.yaml` (commented stubs).
+6. **Examples dir** — placeholders `examples/sdk_completion.py`, `examples/in_app_pkce.py`, `examples/litellm_proxy_config.yaml` (commented stubs).
 
 ## Acceptance criteria
 

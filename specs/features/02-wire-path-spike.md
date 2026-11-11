@@ -24,7 +24,7 @@ Focus files: auth/PKCE, available-models, OpenAI-shaped proxy, `h2-bridge`, prot
 ## Work blocks
 
 1. **Study sources** — Map auth → models → Run (sync) → Run (stream) → tool message shapes; note Node vs Bun requirements and HTTP/2 approach.
-2. **Manual non-stream Run** — With OAuth or `crsr_` key, complete one non-streaming agent Run and capture request/response shape notes (redact secrets).
+2. **Manual non-stream Run** — With OAuth or `crsr_` key, complete one non-streaming agent Run and capture request/response shape notes (redact secrets). Record PKCE start/poll endpoints and Auto model wire id (`auto` vs `default`) for F-03/F-04.
 3. **Manual stream Run** — One streaming Run; document SSE/event framing the OpenAI proxy expects.
 4. **Manual tool round-trip** — One tool-call + tool-result cycle; document which Cursor message types map to OpenAI `tool_calls` / `role=tool`.
 5. **Chassis decision** — Write `specs/architecture/bridge-decision.md` choosing: vendor OpenCode subset / thin TypeScript rewrite / subprocess call to an existing package. Include license constraints and what stays in Python vs bridge.

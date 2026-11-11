@@ -17,7 +17,7 @@ LiteLLM gives one OpenAI-shaped interface (`completion`, streaming, tools, embed
 | Direct cloud API | `openai/gpt-4o`, `anthropic/claude-sonnet-4-5` | API key env vars |
 | Local | `ollama/llama3.2`, `ollama_chat/…` | Usually none; `api_base` |
 | Subscription seat (built-in) | `github_copilot/…`, `chatgpt/…` | OAuth / device flow |
-| Subscription seat (planned) | `cursor/…` via `litellm-cursor` | PKCE or `crsr_` key |
+| Subscription seat (planned) | `cursor/…` via `litellm-cursor` | API key, CLI PKCE, or in-app PKCE via library |
 | OpenAI-compatible gateway | `openai/…` + custom `api_base` | Whatever that gateway expects |
 
 ---
@@ -194,27 +194,38 @@ Your app → litellm (CustomLLM "cursor") → local OpenAI-compatible bridge →
 Intended usage once built:
 
 ```bash
-litellm-cursor login          # PKCE browser OAuth, or paste crsr_ API key
-litellm-cursor models         # list seat-available models
+litellm-cursor login          # CLI PKCE (browser) or paste crsr_ API key
+litellm-cursor models         # includes cursor/auto
 ```
 
 ```python
 from litellm import completion
-# after pip install litellm-cursor + register/login
+# after pip install litellm-cursor + register + credentials
 completion(
-    model="cursor/composer-2",  # exact IDs from model discovery
+    model="cursor/auto",  # Cursor Auto (open-cursor: cursor-acp/auto); or cursor/composer-2, …
     messages=[{"role": "user", "content": "Refactor this function"}],
     tools=[...],  # agent-grade scope: tool round-trips supported
 )
+```
+
+In-app PKCE (app owns UI; library owns handshake):
+
+```python
+from litellm_cursor import auth
+
+session = auth.start_pkce_login()
+# app: open session.login_url in browser / WebView / show to user
+tokens = auth.poll_pkce_login(session)
+auth.store_tokens(tokens)  # default store, or pass a per-user path
 ```
 
 Proxy sketch (after package registers the provider):
 
 ```yaml
 model_list:
-  - model_name: cursor-default
+  - model_name: cursor-auto
     litellm_params:
-      model: cursor/default   # or a concrete Cursor model id
+      model: cursor/auto   # or a concrete Cursor model id
 
 # Ensure litellm-cursor is installed and registered before the proxy starts.
 # Bridge process must be running on the same host (or sidecar).
@@ -223,7 +234,7 @@ model_list:
 **Constraints to plan for:**
 
 - Unofficial Cursor protocol; expect breakage when Cursor changes the agent API.
-- Auth is interactive or file-based; complete login before headless proxy workers start.
+- Auth is interactive or file-based (CLI, in-app library PKCE, or API key); complete login before headless proxy workers start.
 - You are not avoiding hosted inference — Cursor’s backend still runs the model; you only avoid a third-party router like OpenRouter.
 
 ---
@@ -253,7 +264,7 @@ flowchart TD
 1. Pick **SDK-only** vs **proxy** (proxy if multiple services or you need spend controls).
 2. Put secrets in env / secret store; never commit keys or OAuth token files.
 3. Use stable **public model names** in app config; map them in LiteLLM `model_list`.
-4. For subscriptions, document the **login step** in onboarding (device flow / PKCE).
+4. For subscriptions, document the **login step** in onboarding (device flow / CLI PKCE / in-app PKCE / API key).
 5. For Cursor: explicitly choose Path A (IDE → proxy) vs Path B (seat → LiteLLM); they solve different problems.
 6. Add fallbacks in the proxy (`router_settings.fallbacks`) if one provider flaps.
 7. Log `model` + provider in your app for debugging when aliases hide the real backend.

@@ -2,7 +2,7 @@
 
 LiteLLM extension that spends a **Cursor subscription seat** on model inference. Direction of traffic: app / LiteLLM → Cursor backend (opposite of LiteLLM’s official Cursor IDE → your keys integration).
 
-**Locked decisions:** Architecture A (Python `CustomLLM` + thin local bridge); Scope B (agent-grade: auth, models, streaming, tools); process-local bridge only.
+**Locked decisions:** Architecture A (Python `CustomLLM` + thin local bridge); Scope B (agent-grade: auth, models, streaming, tools); process-local bridge only; auth = API key + PKCE via CLI **and** library (in-app); Auto model = `cursor/auto`.
 
 Source plan: [CursorSubLiteLLM.md](../CursorSubLiteLLM.md). Usage companion: [LiteLLMUse.md](../LiteLLMUse.md).
 
@@ -29,9 +29,9 @@ flowchart LR
 
 | Piece | Role |
 | --- | --- |
-| `litellm_cursor` | Python package: `CustomLLM`, register, CLI, bridge HTTP client, model cache |
+| `litellm_cursor` | Python package: `CustomLLM`, register, CLI, **auth library (PKCE start/poll/store)**, bridge HTTP client, model cache |
 | `bridge/` | Node/Bun OpenAI ↔ Cursor Connect-RPC translator (OpenCode-inspired); holds auth for upstream calls |
-| Credential store | `~/.config/litellm/cursor/` tokens + model catalog cache |
+| Credential store | Default `~/.config/litellm/cursor/` (overridable path for in-app / per-user stores) + model catalog cache |
 
 ## Package layout (target)
 
@@ -43,19 +43,21 @@ litellm-cursor/
     __init__.py
     provider.py           # CustomLLM
     register.py           # register() / entry point helper
-    auth_cli.py           # login / logout
+    auth.py               # API key + PKCE start/poll/store/refresh (library)
+    auth_cli.py           # CLI wrapper around auth.py
     bridge_client.py      # HTTP client to local bridge
-    models.py             # catalog cache helpers
+    models.py             # catalog cache helpers (includes cursor/auto)
   bridge/                 # Node/Bun OpenAI↔Cursor translator
   examples/
     sdk_completion.py
+    in_app_pkce.py
     litellm_proxy_config.yaml
   tests/
 ```
 
 ## Model prefix
 
-Provider name `cursor`. Models: `cursor/<model-id>` (e.g. `cursor/composer-2`).
+Provider name `cursor`. Models: `cursor/<model-id>` (e.g. `cursor/composer-2`, **`cursor/auto`** for Cursor Auto — same idea as open-cursor `cursor-acp/auto`).
 
 ## Explicit non-goals
 
