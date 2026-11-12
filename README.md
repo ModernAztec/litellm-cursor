@@ -84,6 +84,8 @@ print(resp.choices[0].message.content)
 
 Streaming and tools work through the normal LiteLLM shapes. See `examples/sdk_completion.py` and `examples/tool_loop.py`. Tool subset: [`docs/tools.md`](docs/tools.md).
 
+**Project guide (LiteLLM + Cursor seat in an app):** [`docs/using-litellm.md`](docs/using-litellm.md) — API keys, local models, subscriptions, Path A vs Path B, proxy checklist.
+
 ## LiteLLM proxy
 
 1. `litellm-cursor login` and `litellm-cursor serve` on the **same host** as the proxy.

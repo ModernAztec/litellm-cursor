@@ -1,6 +1,8 @@
 # Using LiteLLM in a Project (API Keys, Local, Subscriptions, Cursor)
 
-Practical guide for wiring apps through [LiteLLM](https://docs.litellm.ai/) so providers are swappable: direct API keys, local models, and subscription seats (Copilot, ChatGPT/Codex, Claude, and a planned Cursor seat provider).
+> **Canonical copy for users:** [../docs/using-litellm.md](../docs/using-litellm.md) (updated for the implemented `litellm-cursor` package). This specs file is kept as historical context for the build plan.
+
+Practical guide for wiring apps through [LiteLLM](https://docs.litellm.ai/) so providers are swappable: direct API keys, local models, and subscription seats (Copilot, ChatGPT/Codex, Claude, and Cursor via `litellm-cursor`).
 
 **Last updated:** November 2026. Verify model IDs and auth flows against current LiteLLM docs before shipping.
 

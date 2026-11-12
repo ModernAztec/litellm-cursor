@@ -10,7 +10,7 @@ Each feature spec is one **completable chunk**: purpose, architecture delta, wor
 | --- | --- |
 | [System architecture](architecture/system.md) | Components, data flow, layout, non-goals |
 | [Build plan](CursorSubLiteLLM.md) | Locked decisions, phases, risks, references |
-| [LiteLLM usage](LiteLLMUse.md) | How apps consume LiteLLM + planned `cursor/…` |
+| [LiteLLM usage](LiteLLMUse.md) | How apps consume LiteLLM + `cursor/…` (canonical: [../docs/using-litellm.md](../docs/using-litellm.md)) |
 | [Cloud / self-host notes](Cloud-Self-Host.md) | Hosting context (orthogonal to this provider) |
 
 ## Locked stack
