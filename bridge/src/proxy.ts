@@ -76,6 +76,7 @@ import {
   sendNativeExecResult,
   type NativeExecBinding,
 } from "./native-tools";
+import { maybeBuildMcpStateResponse } from "./mcp-state";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -609,7 +610,20 @@ async function handleChatCompletion(
 
     if (activeBridge.bridge.alive) {
       // Resume the live bridge with tool results
-      return handleToolResultResume(activeBridge, toolResults, userText, modelId, bridgeKey, convKey);
+      const resume = handleToolResultResume(
+        activeBridge,
+        toolResults,
+        userText,
+        modelId,
+        bridgeKey,
+        convKey,
+      );
+      // Resume path is SSE-native; materialize JSON when the client asked for
+      // non-streaming so OpenAI clients (and LiteLLM) can resp.json().
+      if (body.stream === false) {
+        return materializeSseAsCompletion(resume, modelId);
+      }
+      return resume;
     }
 
     // Bridge died (timeout, server disconnect, etc.).
@@ -1185,6 +1199,18 @@ function handleExecMessage(
     console.error(`[proxy] exec: ${execCase}`);
   }
 
+  // Cursor MCP-state probe (exec field 36) — not in vendored agent_pb oneof.
+  if (!execCase) {
+    const mcpStateBytes = maybeBuildMcpStateResponse(execMsg, mcpTools);
+    if (mcpStateBytes) {
+      if (process.env.CURSOR_PROXY_DEBUG) {
+        console.error("[proxy] exec: mcpStateExecArgs (raw field 36)");
+      }
+      sendFrame(frameConnectMessage(mcpStateBytes));
+      return;
+    }
+  }
+
   if (execCase === "requestContextArgs") {
     // cloudRule is the prompt channel Cursor's agent actually honors; plain
     // system messages are ignored server-side (issue #21).
@@ -1629,6 +1655,94 @@ function handleStreamingResponse(
     bridge, heartbeatTimer,
     payload.blobStore, payload.mcpTools, payload.cloudRule,
     modelId, bridgeKey, convKey,
+  );
+}
+
+/** Convert an SSE chat.completion.chunk stream into a single JSON completion. */
+async function materializeSseAsCompletion(
+  sseResponse: Response,
+  modelId: string,
+): Promise<Response> {
+  const completionId = `chatcmpl-${crypto.randomUUID().replace(/-/g, "").slice(0, 28)}`;
+  const created = Math.floor(Date.now() / 1000);
+  let text = "";
+  const toolCalls: OpenAIToolCall[] = [];
+  let finishReason = "stop";
+  let usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+
+  const body = sseResponse.body;
+  if (body) {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n");
+      buffer = parts.pop() ?? "";
+      for (const line of parts) {
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          const chunk = JSON.parse(data) as {
+            choices?: Array<{
+              delta?: {
+                content?: string;
+                tool_calls?: OpenAIToolCall[];
+              };
+              finish_reason?: string | null;
+            }>;
+            usage?: {
+              prompt_tokens?: number;
+              completion_tokens?: number;
+              total_tokens?: number;
+            };
+          };
+          const choice = chunk.choices?.[0];
+          const delta = choice?.delta ?? {};
+          if (delta.content) text += delta.content;
+          if (delta.tool_calls?.length) {
+            for (const tc of delta.tool_calls) toolCalls.push(tc);
+          }
+          if (choice?.finish_reason) finishReason = choice.finish_reason;
+          if (chunk.usage) {
+            usage = {
+              prompt_tokens: chunk.usage.prompt_tokens ?? 0,
+              completion_tokens: chunk.usage.completion_tokens ?? 0,
+              total_tokens: chunk.usage.total_tokens ?? 0,
+            };
+          }
+        } catch {
+          // skip malformed chunk
+        }
+      }
+    }
+  }
+
+  const message: Record<string, unknown> = {
+    role: "assistant",
+    content: text || (toolCalls.length ? null : ""),
+  };
+  if (toolCalls.length > 0) message.tool_calls = toolCalls;
+
+  return new Response(
+    JSON.stringify({
+      id: completionId,
+      object: "chat.completion",
+      created,
+      model: modelId,
+      choices: [
+        {
+          index: 0,
+          message,
+          finish_reason: finishReason || (toolCalls.length ? "tool_calls" : "stop"),
+        },
+      ],
+      usage,
+    }),
+    { headers: { "Content-Type": "application/json" } },
   );
 }
 
