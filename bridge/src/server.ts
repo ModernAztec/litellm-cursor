@@ -42,7 +42,7 @@ Environment:
 
   const configDir = getConfigDir();
   const ready = await credentialsReady(configDir);
-  if (!ready && !process.env.LITELLM_CURSOR_API_KEY && !process.env.CURSOR_API_KEY) {
+  if (!ready) {
     console.error(
       `No credentials in ${configDir}. Run \`litellm-cursor login\` first (or set LITELLM_CURSOR_API_KEY).`,
     );
@@ -63,7 +63,7 @@ Environment:
   const bound = await startProxy({
     port,
     hostname: "127.0.0.1",
-    getAccessToken: () => resolveAccessToken(configDir),
+    getAccessToken: (opts) => resolveAccessToken(configDir, opts),
     credentialsReady: () => credentialsReady(configDir),
     models,
   });

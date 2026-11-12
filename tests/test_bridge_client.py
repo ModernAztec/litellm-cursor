@@ -110,6 +110,8 @@ def test_chat_completion_mock(monkeypatch):
 def test_auth_error_mapping(monkeypatch):
     client = BridgeClient(base_url="http://127.0.0.1:8765", auto_start=False)
     monkeypatch.setattr(client, "ensure_bridge", lambda: None)
+    # Refresh runs once after the first 401; still fail clearly on the retry.
+    monkeypatch.setattr(client, "_refresh_auth_once", lambda: None)
 
     class FakeResp:
         status_code = 401
@@ -128,6 +130,9 @@ def test_auth_error_mapping(monkeypatch):
         def __exit__(self, *a):
             return False
 
+        def close(self):
+            return None
+
         def post(self, *a, **k):
             return FakeResp()
 
@@ -135,5 +140,6 @@ def test_auth_error_mapping(monkeypatch):
             return FakeResp()
 
     monkeypatch.setattr(httpx, "Client", FakeClient)
-    with pytest.raises(BridgeAuthError):
+    with pytest.raises(BridgeAuthError) as ei:
         client.chat_completion({"model": "auto", "messages": []})
+    assert "re-login" in str(ei.value).lower()

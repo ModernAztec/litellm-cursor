@@ -52,9 +52,16 @@ export async function loadCredentials(
   return null;
 }
 
+export function envApiKey(): string | undefined {
+  return process.env.LITELLM_CURSOR_API_KEY || process.env.CURSOR_API_KEY || undefined;
+}
+
 export async function credentialsReady(
   configDir = getConfigDir(),
 ): Promise<boolean> {
+  if (envApiKey()) {
+    return true;
+  }
   return (await loadCredentials(configDir)) !== null;
 }
 
@@ -124,12 +131,17 @@ async function refreshOAuth(
   };
 }
 
+export type ResolveAccessTokenOptions = {
+  /** Force OAuth refresh even when the cached access token looks unexpired. */
+  forceRefresh?: boolean;
+};
+
 /** Resolve a usable Bearer token for Cursor RPCs. */
 export async function resolveAccessToken(
   configDir = getConfigDir(),
+  options: ResolveAccessTokenOptions = {},
 ): Promise<string> {
-  const envKey =
-    process.env.LITELLM_CURSOR_API_KEY || process.env.CURSOR_API_KEY;
+  const envKey = envApiKey();
   if (envKey) {
     return envKey;
   }
@@ -143,7 +155,11 @@ export async function resolveAccessToken(
   if (stored.type === "api_key") {
     return stored.api_key;
   }
-  if (stored.access && (stored.expires ?? 0) > Date.now()) {
+  if (
+    !options.forceRefresh &&
+    stored.access &&
+    (stored.expires ?? 0) > Date.now()
+  ) {
     return stored.access;
   }
   const refreshed = await refreshOAuth(stored.refresh);

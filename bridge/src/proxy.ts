@@ -437,7 +437,7 @@ export async function callCursorUnaryRpc(
 
 let proxyServer: ReturnType<typeof Bun.serve> | undefined;
 let proxyPort: number | undefined;
-let proxyAccessTokenProvider: (() => Promise<string>) | undefined;
+let proxyAccessTokenProvider: AccessTokenProvider | undefined;
 let proxyModels: Array<{ id: string; name: string }> = [];
 
 function buildOpenAIModelList(models: ReadonlyArray<{ id: string; name: string }>): Array<{
@@ -458,8 +458,12 @@ export function getProxyPort(): number | undefined {
   return proxyPort;
 }
 
+export type AccessTokenProvider = (options?: {
+  forceRefresh?: boolean;
+}) => Promise<string>;
+
 export interface StartProxyOptions {
-  getAccessToken: () => Promise<string>;
+  getAccessToken: AccessTokenProvider;
   models?: ReadonlyArray<{ id: string; name: string }>;
   port?: number;
   hostname?: string;
@@ -467,8 +471,26 @@ export interface StartProxyOptions {
   credentialsReady?: () => boolean | Promise<boolean>;
 }
 
+/** Strip LiteLLM prefix and map legacy default → auto public id. */
+export function normalizeOpenAIModelId(model: string): string {
+  let id = model;
+  if (id.startsWith("cursor/")) {
+    id = id.slice("cursor/".length);
+  }
+  if (id === "default") {
+    return "auto";
+  }
+  return id;
+}
+
+export function isAuthRelatedMessage(message: string): boolean {
+  return /auth|credential|token|login|401|403|unauthenticated|permission_denied/i.test(
+    message,
+  );
+}
+
 export async function startProxy(
-  getAccessTokenOrOptions: (() => Promise<string>) | StartProxyOptions,
+  getAccessTokenOrOptions: AccessTokenProvider | StartProxyOptions,
   models: ReadonlyArray<{ id: string; name: string }> = [],
 ): Promise<number> {
   const options: StartProxyOptions =
@@ -525,22 +547,30 @@ export async function startProxy(
           if (!proxyAccessTokenProvider) {
             throw new Error("Cursor proxy access token provider not configured");
           }
-          // Strip LiteLLM provider prefix if present.
-          if (typeof body.model === "string" && body.model.startsWith("cursor/")) {
-            body.model = body.model.slice("cursor/".length);
+          if (typeof body.model === "string") {
+            body.model = normalizeOpenAIModelId(body.model);
           }
-          if (body.model === "default") {
-            body.model = "auto";
+          // Auth/session failure → force-refresh once → retry Run once.
+          let accessToken = await proxyAccessTokenProvider();
+          try {
+            return await handleChatCompletion(body, accessToken);
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            if (!isAuthRelatedMessage(message)) {
+              throw err;
+            }
+            accessToken = await proxyAccessTokenProvider({ forceRefresh: true });
+            return await handleChatCompletion(body, accessToken);
           }
-          const accessToken = await proxyAccessTokenProvider();
-          return handleChatCompletion(body, accessToken);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
-          const authRelated = /auth|credential|token|login|401|403/i.test(message);
+          const authRelated = isAuthRelatedMessage(message);
           return new Response(
             JSON.stringify({
               error: {
-                message,
+                message: authRelated
+                  ? `${message}. Re-login with litellm-cursor login if this persists.`
+                  : message,
                 type: authRelated ? "authentication_error" : "server_error",
                 code: authRelated ? "auth_error" : "internal_error",
               },
@@ -1884,7 +1914,7 @@ async function collectFullResponse(
   bridgeKey: string,
   convKey: string,
 ): Promise<CollectedResponse> {
-  const { promise, resolve } = Promise.withResolvers<CollectedResponse>();
+  const { promise, resolve, reject } = Promise.withResolvers<CollectedResponse>();
   let fullText = "";
   let settled = false;
   const toolCalls: OpenAIToolCall[] = [];
@@ -1909,6 +1939,14 @@ async function collectFullResponse(
       toolCalls,
       usage: computeUsage(state),
     });
+  };
+
+  const fail = (err: Error) => {
+    if (settled) return;
+    settled = true;
+    clearInterval(heartbeatTimer);
+    bridge.end();
+    reject(err);
   };
 
   bridge.onData(createConnectFrameParser(
@@ -1964,7 +2002,12 @@ async function collectFullResponse(
         // Skip
       }
     },
-    () => {},
+    (endStreamBytes) => {
+      const endError = parseConnectEndStream(endStreamBytes);
+      if (endError && isAuthRelatedMessage(endError.message)) {
+        fail(endError);
+      }
+    },
   ));
 
   bridge.onClose(() => {

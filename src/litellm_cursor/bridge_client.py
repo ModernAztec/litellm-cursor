@@ -196,6 +196,47 @@ class BridgeClient:
             raise BridgeAuthError(message or f"HTTP {resp.status_code}")
         raise BridgeError(message or f"HTTP {resp.status_code}")
 
+    def _refresh_auth_once(self) -> None:
+        """Refresh Cursor credentials once after a mid-request auth failure."""
+        from litellm_cursor.auth import AuthError, refresh_credentials
+
+        try:
+            refresh_credentials()
+        except AuthError as exc:
+            raise BridgeAuthError(
+                f"{exc}. Re-login with `litellm-cursor login`."
+            ) from exc
+
+    def _post_chat_once(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        with httpx.Client(timeout=self.timeout) as client:
+            resp = client.post(
+                f"{self.base_url}/v1/chat/completions",
+                json=payload,
+            )
+            if resp.status_code >= 500 and not self.health_check():
+                self.recover_once()
+                resp = client.post(
+                    f"{self.base_url}/v1/chat/completions",
+                    json=payload,
+                )
+            self._raise_for_bridge_response(resp)
+            return resp.json()
+
+    async def _apost_chat_once(self, payload: Mapping[str, Any]) -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            resp = await client.post(
+                f"{self.base_url}/v1/chat/completions",
+                json=payload,
+            )
+            if resp.status_code >= 500 and not await self.ahealth_check():
+                self.recover_once()
+                resp = await client.post(
+                    f"{self.base_url}/v1/chat/completions",
+                    json=payload,
+                )
+            self._raise_for_bridge_response(resp)
+            return resp.json()
+
     def chat_completion(
         self,
         body: Mapping[str, Any],
@@ -205,38 +246,27 @@ class BridgeClient:
         self.ensure_bridge()
         payload = dict(body)
         payload["stream"] = False
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                resp = client.post(
-                    f"{self.base_url}/v1/chat/completions",
-                    json=payload,
-                )
-                if resp.status_code >= 500 and not self.health_check():
-                    self.recover_once()
-                    resp = client.post(
-                        f"{self.base_url}/v1/chat/completions",
-                        json=payload,
-                    )
-                self._raise_for_bridge_response(resp)
-                return resp.json()
-        except httpx.TimeoutException as exc:
-            raise BridgeError(
-                f"Bridge request timed out talking to {self.base_url}: {exc}"
-            ) from exc
-        except httpx.HTTPError as exc:
-            if not self.health_check():
-                try:
-                    self.recover_once()
-                    with httpx.Client(timeout=self.timeout) as client:
-                        resp = client.post(
-                            f"{self.base_url}/v1/chat/completions",
-                            json=payload,
-                        )
-                        self._raise_for_bridge_response(resp)
-                        return resp.json()
-                except BridgeError:
+        auth_retried = False
+        while True:
+            try:
+                return self._post_chat_once(payload)
+            except BridgeAuthError:
+                if auth_retried:
                     raise
-            raise BridgeError(f"Bridge request failed: {exc}") from exc
+                auth_retried = True
+                self._refresh_auth_once()
+            except httpx.TimeoutException as exc:
+                raise BridgeError(
+                    f"Bridge request timed out talking to {self.base_url}: {exc}"
+                ) from exc
+            except httpx.HTTPError as exc:
+                if not self.health_check():
+                    try:
+                        self.recover_once()
+                        return self._post_chat_once(payload)
+                    except BridgeError:
+                        raise
+                raise BridgeError(f"Bridge request failed: {exc}") from exc
 
     async def achat_completion(self, body: Mapping[str, Any]) -> dict[str, Any]:
         if not await self.ahealth_check():
@@ -244,20 +274,27 @@ class BridgeClient:
             self.ensure_bridge()
         payload = dict(body)
         payload["stream"] = False
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                resp = await client.post(
-                    f"{self.base_url}/v1/chat/completions",
-                    json=payload,
-                )
-                self._raise_for_bridge_response(resp)
-                return resp.json()
-        except httpx.TimeoutException as exc:
-            raise BridgeError(
-                f"Bridge request timed out talking to {self.base_url}: {exc}"
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise BridgeError(f"Bridge request failed: {exc}") from exc
+        auth_retried = False
+        while True:
+            try:
+                return await self._apost_chat_once(payload)
+            except BridgeAuthError:
+                if auth_retried:
+                    raise
+                auth_retried = True
+                self._refresh_auth_once()
+            except httpx.TimeoutException as exc:
+                raise BridgeError(
+                    f"Bridge request timed out talking to {self.base_url}: {exc}"
+                ) from exc
+            except httpx.HTTPError as exc:
+                if not await self.ahealth_check():
+                    try:
+                        self.recover_once()
+                        return await self._apost_chat_once(payload)
+                    except BridgeError:
+                        raise
+                raise BridgeError(f"Bridge request failed: {exc}") from exc
 
     def stream_chat_completion(
         self, body: Mapping[str, Any]
@@ -265,21 +302,29 @@ class BridgeClient:
         self.ensure_bridge()
         payload = dict(body)
         payload["stream"] = True
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                with client.stream(
-                    "POST",
-                    f"{self.base_url}/v1/chat/completions",
-                    json=payload,
-                ) as resp:
-                    self._raise_for_bridge_response(resp)
-                    yield from iter_sse_json(resp)
-        except httpx.TimeoutException as exc:
-            raise BridgeError(
-                f"Bridge stream timed out talking to {self.base_url}: {exc}"
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise BridgeError(f"Bridge stream failed: {exc}") from exc
+        auth_retried = False
+        while True:
+            try:
+                with httpx.Client(timeout=self.timeout) as client:
+                    with client.stream(
+                        "POST",
+                        f"{self.base_url}/v1/chat/completions",
+                        json=payload,
+                    ) as resp:
+                        self._raise_for_bridge_response(resp)
+                        yield from iter_sse_json(resp)
+                return
+            except BridgeAuthError:
+                if auth_retried:
+                    raise
+                auth_retried = True
+                self._refresh_auth_once()
+            except httpx.TimeoutException as exc:
+                raise BridgeError(
+                    f"Bridge stream timed out talking to {self.base_url}: {exc}"
+                ) from exc
+            except httpx.HTTPError as exc:
+                raise BridgeError(f"Bridge stream failed: {exc}") from exc
 
     async def astream_chat_completion(
         self, body: Mapping[str, Any]
@@ -288,22 +333,30 @@ class BridgeClient:
             self.ensure_bridge()
         payload = dict(body)
         payload["stream"] = True
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                async with client.stream(
-                    "POST",
-                    f"{self.base_url}/v1/chat/completions",
-                    json=payload,
-                ) as resp:
-                    self._raise_for_bridge_response(resp)
-                    async for item in aiter_sse_json(resp):
-                        yield item
-        except httpx.TimeoutException as exc:
-            raise BridgeError(
-                f"Bridge stream timed out talking to {self.base_url}: {exc}"
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise BridgeError(f"Bridge stream failed: {exc}") from exc
+        auth_retried = False
+        while True:
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    async with client.stream(
+                        "POST",
+                        f"{self.base_url}/v1/chat/completions",
+                        json=payload,
+                    ) as resp:
+                        self._raise_for_bridge_response(resp)
+                        async for item in aiter_sse_json(resp):
+                            yield item
+                return
+            except BridgeAuthError:
+                if auth_retried:
+                    raise
+                auth_retried = True
+                self._refresh_auth_once()
+            except httpx.TimeoutException as exc:
+                raise BridgeError(
+                    f"Bridge stream timed out talking to {self.base_url}: {exc}"
+                ) from exc
+            except httpx.HTTPError as exc:
+                raise BridgeError(f"Bridge stream failed: {exc}") from exc
 
 
 def iter_sse_json(resp: httpx.Response) -> Iterator[dict[str, Any]]:

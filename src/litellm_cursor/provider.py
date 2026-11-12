@@ -40,13 +40,8 @@ def _build_request_body(
     stream: bool,
 ) -> dict[str, Any]:
     mid = strip_provider_prefix(model)
-    # auto is never unknown; other ids validated softly (cache may be empty offline)
-    try:
-        validate_model(mid)
-    except Exception:
-        # Still allow pass-through; bridge/Cursor will reject truly bad ids.
-        if mid not in ("auto", "default"):
-            pass
+    # Early-fail unknown ids with catalog refresh hint (auto/default always ok).
+    validate_model(mid)
     body: dict[str, Any] = {
         "model": mid,
         "messages": _messages_to_openai(messages),
