@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "litellm-cursor"
+version = "0.1.0"
+description = "LiteLLM CustomLLM provider that spends a Cursor Pro/seat for inference (subscription upstream, not IDE downstream)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "litellm-cursor contributors" }]
+keywords = ["litellm", "cursor", "llm", "custom-provider"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+  "litellm>=1.40.0",
+  "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+litellm-cursor = "litellm_cursor.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/example/litellm-cursor"
+Documentation = "https://github.com/example/litellm-cursor#readme"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+  "live: tests that call the real Cursor API (set LITELLM_CURSOR_LIVE=1)",
+]

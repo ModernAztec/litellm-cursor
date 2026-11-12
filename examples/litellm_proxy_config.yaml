@@ -1,0 +1,27 @@
+# Example LiteLLM proxy config for litellm-cursor.
+#
+# Prerequisites on THIS host:
+#   1. litellm-cursor login   (or LITELLM_CURSOR_API_KEY)
+#   2. litellm-cursor serve --port 8765
+#   3. pip install -e .  (so litellm_cursor.provider.cursor_llm imports)
+#
+# This is subscription UPSTREAM (app → Cursor seat), NOT the official
+# Cursor IDE → LiteLLM proxy integration.
+
+model_list:
+  - model_name: cursor-auto
+    litellm_params:
+      model: cursor/auto
+  - model_name: cursor-composer
+    litellm_params:
+      model: cursor/composer-1.5
+
+litellm_settings:
+  # Portable across LiteLLM versions that lack auto entry points:
+  custom_provider_map:
+    - provider: cursor
+      custom_handler: litellm_cursor.provider.cursor_llm
+
+# Optional: point the Python client at a non-default bridge
+# environment_variables:
+#   LITELLM_CURSOR_BRIDGE_URL: http://127.0.0.1:8765
