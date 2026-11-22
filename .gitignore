@@ -356,6 +356,8 @@ credentials.json
 # Bridge runtime caches (conversation blobs, etc.)
 bridge/.cache/
 bridge/conversations/
+src/litellm_cursor/bridge/.cache/
+src/litellm_cursor/bridge/conversations/
 
 # Local Bun install directory if present in-repo
 .bun/

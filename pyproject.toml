@@ -25,18 +25,37 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "build>=1.2", "twine>=5.0"]
+proxy = ["litellm[proxy]"]
 
 [project.scripts]
 litellm-cursor = "litellm_cursor.cli:main"
 
+# Public identity (ready for real PyPI). Point Repository at your VCS when you open-source.
 [project.urls]
-Homepage = "https://github.com/example/litellm-cursor"
-Documentation = "https://github.com/example/litellm-cursor#readme"
+Homepage = "https://pypi.org/project/litellm-cursor/"
+Documentation = "https://pypi.org/project/litellm-cursor/"
+Issues = "https://pypi.org/project/litellm-cursor/"
+# Repository = "https://github.com/<org>/litellm-cursor"
+
+[tool.setuptools]
+include-package-data = true
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Ship the Bun bridge with the wheel (node_modules is installed on first `serve`).
+[tool.setuptools.package-data]
+litellm_cursor = [
+  "bridge/package.json",
+  "bridge/bun.lock",
+  "bridge/tsconfig.json",
+  "bridge/README.md",
+  "bridge/VENDOR_LICENSE_opencode-cursor.txt",
+  "bridge/src/**/*",
+  "bridge/test/**/*",
+  "bridge/spike/**/*",
+]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

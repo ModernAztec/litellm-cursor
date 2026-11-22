@@ -8,12 +8,44 @@ LiteLLM **CustomLLM** provider that burns a **Cursor Pro/seat** for inference (a
 
 ## Install
 
-Requires **Python 3.10+** and **[Bun](https://bun.sh)** (bridge HTTP/2 chassis).
+Requires **Python 3.10+** and **[Bun](https://bun.sh)** (bridge HTTP/2 chassis). The wheel ships the bridge sources; `litellm-cursor serve` runs `bun install` on first start.
+
+```bash
+pip install litellm-cursor
+```
+
+### Editable (contributors)
 
 ```bash
 pip install -e .
 cd bridge && bun install && cd ..
 ```
+
+(`bridge/` is a symlink to `src/litellm_cursor/bridge`.)
+
+## Publish
+
+Build artifacts land in `dist/`. Use a **local simple index** when one is already running, otherwise upload to **PyPI**.
+
+### Local index
+
+Assumes a PEP 503 index is reachable (default `http://127.0.0.1:3141/`) and that pip is configured to use it as an `extra-index-url` (keep official PyPI as `index-url`).
+
+```bash
+./scripts/publish_local.sh
+# override: LITELLM_CURSOR_REPOSITORY_URL=http://127.0.0.1:3141/ ./scripts/publish_local.sh
+
+pip install litellm-cursor
+```
+
+### Remote PyPI
+
+```bash
+./scripts/publish_pypi.sh
+# TestPyPI: LITELLM_CURSOR_PYPI_REPOSITORY=testpypi ./scripts/publish_pypi.sh
+```
+
+Requires Twine credentials (`~/.pypirc` or `TWINE_USERNAME` / `TWINE_PASSWORD`).
 
 ## Auth
 

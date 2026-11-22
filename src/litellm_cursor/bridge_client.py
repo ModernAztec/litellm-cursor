@@ -51,20 +51,21 @@ def _timeout(
 
 
 def bridge_package_dir() -> Path:
-    """Locate vendored bridge/ next to the repo or installed package."""
+    """Locate vendored bridge/ inside the package, repo checkout, or override."""
     env = os.environ.get("LITELLM_CURSOR_BRIDGE_DIR")
     if env:
         return Path(env).expanduser().resolve()
-    # src/litellm_cursor/../../bridge
     here = Path(__file__).resolve()
     candidates = [
+        # Wheel / editable: src/litellm_cursor/bridge
+        here.parent / "bridge",
+        # Legacy repo layout / symlink: <repo>/bridge
         here.parents[2] / "bridge",
-        here.parents[1] / "bridge",
         Path.cwd() / "bridge",
     ]
     for c in candidates:
         if (c / "src" / "server.ts").exists() or (c / "package.json").exists():
-            return c
+            return c.resolve()
     return candidates[0]
 
 

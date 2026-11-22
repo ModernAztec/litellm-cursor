@@ -1,0 +1,6 @@
+# Bridge chassis ships inside litellm_cursor for wheel installs.
+recursive-include src/litellm_cursor/bridge *
+recursive-exclude src/litellm_cursor/bridge/node_modules *
+recursive-exclude src/litellm_cursor/bridge/.cache *
+recursive-exclude src/litellm_cursor/bridge/conversations *
+global-exclude *.pyc __pycache__ .DS_Store

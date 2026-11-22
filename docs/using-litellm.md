@@ -37,11 +37,11 @@ Requires **Python 3.10+** and **[Bun](https://bun.sh)** (local bridge).
 
 ```bash
 # From this repo:
-pip install -e .
-cd bridge && bun install && cd ..
+pip install litellm-cursor
 
-# Later (when published):
-# pip install litellm-cursor
+# Contributors (editable):
+# pip install -e .
+# cd bridge && bun install && cd ..
 ```
 
 Install Bun if needed:
