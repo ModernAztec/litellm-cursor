@@ -8,6 +8,7 @@ import {
 import {
   isAuthRelatedMessage,
   normalizeOpenAIModelId,
+  parseMessages,
 } from "../src/proxy";
 
 describe("credentials helpers", () => {
@@ -75,5 +76,65 @@ describe("proxy helpers", () => {
     expect(isAuthRelatedMessage("HTTP 401 unauthorized")).toBe(true);
     expect(isAuthRelatedMessage("permission_denied")).toBe(true);
     expect(isAuthRelatedMessage("rate limit exceeded")).toBe(false);
+  });
+
+  test("parseMessages synthesizes userText from LibreChat-style system-only title payload", () => {
+    const titlePrompt =
+      'Please generate a concise, 5-word-or-less title for the conversation, using the following messages:\nUser: Hello\n';
+    const parsed = parseMessages([
+      { role: "system", content: titlePrompt },
+    ]);
+    expect(parsed.systemPrompts).toEqual([titlePrompt]);
+    expect(parsed.userText).toBe(titlePrompt);
+    expect(parsed.history).toEqual([]);
+    expect(parsed.toolResults).toEqual([]);
+  });
+
+  test("parseMessages joins multiple system prompts when synthesizing userText", () => {
+    const parsed = parseMessages([
+      { role: "system", content: "You are a title generator." },
+      { role: "system", content: "Reply with five words or less." },
+    ]);
+    expect(parsed.systemPrompts).toEqual([
+      "You are a title generator.",
+      "Reply with five words or less.",
+    ]);
+    expect(parsed.userText).toBe(
+      "You are a title generator.\n\nReply with five words or less.",
+    );
+    expect(parsed.history).toEqual([]);
+  });
+
+  test("parseMessages still rejects empty messages / empty content", () => {
+    expect(parseMessages([])).toEqual({
+      systemPrompts: [],
+      userText: "",
+      history: [],
+      toolResults: [],
+    });
+    expect(parseMessages([{ role: "system", content: "" }])).toEqual({
+      systemPrompts: [],
+      userText: "",
+      history: [],
+      toolResults: [],
+    });
+    expect(
+      parseMessages([{ role: "system", content: [{ type: "text", text: "" }] }]),
+    ).toEqual({
+      systemPrompts: [],
+      userText: "",
+      history: [],
+      toolResults: [],
+    });
+  });
+
+  test("parseMessages keeps a normal trailing user turn without synthesizing", () => {
+    const parsed = parseMessages([
+      { role: "system", content: "You are helpful." },
+      { role: "user", content: "Hi" },
+    ]);
+    expect(parsed.systemPrompts).toEqual(["You are helpful."]);
+    expect(parsed.userText).toBe("Hi");
+    expect(parsed.history).toEqual([]);
   });
 });

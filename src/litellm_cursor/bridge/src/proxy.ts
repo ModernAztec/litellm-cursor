@@ -735,7 +735,16 @@ function textContent(content: OpenAIMessage["content"]): string {
     .join("\n");
 }
 
-function parseMessages(messages: OpenAIMessage[]): ParsedMessages {
+/**
+ * Map OpenAI chat messages onto Cursor's turn model.
+ *
+ * System-only payloads (e.g. LibreChat default title generation:
+ * `[{role:"system", content:"…"}]`) are valid OpenAI chat.completions
+ * requests. Cursor needs an active user turn, so when there is no
+ * user/assistant/tool history we synthesize userText from the joined
+ * system prompts while still keeping them as instructions.
+ */
+export function parseMessages(messages: OpenAIMessage[]): ParsedMessages {
   const systemPrompts = messages
     .filter((m) => m.role === "system")
     .map((m) => textContent(m.content))
@@ -770,6 +779,11 @@ function parseMessages(messages: OpenAIMessage[]): ParsedMessages {
   if (last?.kind === "user") {
     userText = last.text;
     history.pop();
+  }
+
+  // LibreChat-style / OpenAI-gateway: system-only → active user turn.
+  if (!userText && history.length === 0 && systemPrompts.length > 0) {
+    userText = systemPrompts.join("\n\n");
   }
 
   return { systemPrompts, userText, history, toolResults };

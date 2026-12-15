@@ -1,6 +1,6 @@
 {
   "name": "litellm-cursor-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Local OpenAI↔Cursor Connect-RPC bridge for litellm-cursor",
   "type": "module",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 — 2026-12-15
+
+- Bridge accepts OpenAI-valid system-only chat completions (e.g. LibreChat default title generation): when there is no user/assistant/tool history, joined system prompt(s) become the active user turn while remaining instructions. Truly empty messages/content still return `No user message found`.
+
 ## 0.1.0 — 2026-11-11
 
 - Wheel ships the Bun bridge under `litellm_cursor/bridge/` (root `bridge/` is a symlink for contributors).

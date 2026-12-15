@@ -5,7 +5,7 @@ from litellm_cursor.bridge_client import bridge_package_dir
 
 
 def test_package_version():
-    assert litellm_cursor.__version__ == "0.1.0"
+    assert litellm_cursor.__version__ == "0.2.0"
 
 
 def test_register_export():

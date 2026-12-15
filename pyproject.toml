@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "litellm-cursor"
-version = "0.1.1"
+version = "0.2.0"
 description = "LiteLLM CustomLLM provider that spends a Cursor Pro/seat for inference (subscription upstream, not IDE downstream)."
 readme = "README.md"
 license = "MIT"
